@@ -137,6 +137,15 @@ class TestPyblockPublisher:
         assert signal.getsignal(signal.SIGALRM) is previous_handler
         assert signal.getitimer(signal.ITIMER_REAL) == (0.0, 0.0)
 
+    def test_publish_refuses_to_send_without_node_ua(self):
+        """Issue #16: never fall back to a made-up UA; PyBLOCK bans the address for it."""
+        for missing in ("", "   ", None):
+            pub = PyblockPublisher(_mock_config(), node_ua=missing)
+            with patch("urllib.request.OpenerDirector.open") as opened:
+                with pytest.raises(PublishError, match="user agent"):
+                    pub.publish(SAMPLE_GBT)
+            opened.assert_not_called()
+
     def test_tor_not_ready_raises_tor_error(self):
         tor_pub = PyblockPublisher(_mock_config(network="tor"), node_ua="")
         with patch("supplier.pyblock._tor_ready", return_value=False):
@@ -182,7 +191,7 @@ class TestPyblockPublisher:
     def test_no_name_header_when_supplier_name_none(self):
         cfg = _mock_config()
         cfg.supplier_name = None
-        pub = PyblockPublisher(cfg, node_ua="")
+        pub = PyblockPublisher(cfg, node_ua="/Bitcoin Knots:29.4.1/")
         captured = []
 
         def capture_open(req, timeout=None):
