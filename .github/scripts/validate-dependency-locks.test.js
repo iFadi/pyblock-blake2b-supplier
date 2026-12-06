@@ -19,8 +19,8 @@ const expectedApks = [
   'libseccomp=2.6.1-r0',
   'netcat-openbsd=1.234.1-r0',
   'su-exec=0.3-r0',
-  'tor=0.4.9.14-r0',
-  'zstd-libs=1.5.7-r2',
+  'tor=0.4.9.18-r0',
+  'zstd-libs=1.6.0-r1',
 ]
 
 function nonemptyLines(path) {
@@ -57,12 +57,15 @@ test('the complete runtime APK addition set is exact and Tor is artifact-hashed'
     nonemptyLines('docker/tor-apk-sha256.lock').map((line) => line.split(' ')),
   )
   assert.deepEqual(torHashes, {
-    aarch64: '3b6bc9df16b3bbb810b4d1c8d6cd5bb678c575de243c16e0696e66b1a90386c5',
-    x86_64: '843ebbda186ed11ac432557a83f2808cc313361a92ad10620bf956dc00b29057',
+    aarch64: 'ca2e7922198a8cf8ddc6f878fb70fbc76960f75526f1f5311231da2cc21e839e',
+    x86_64: '95d3150112e4178cf3b77e97ab04aa03136eab2d10ae4cb9d82caf5343d24fad',
   })
 
   const installer = readFileSync('scripts/install-runtime-apks.sh', 'utf8')
-  assert.match(installer, /tor_version=0\.4\.9\.14-r0/)
+  assert.match(installer, /tor_version=0\.4\.9\.18-r0/)
+  // Tor must come from the same Alpine release as the base image, not from edge.
+  assert.match(installer, /alpine\/v3\.24\/community\/\$alpine_arch\/tor-\$tor_version\.apk/)
+  assert.doesNotMatch(installer, /alpine\/edge\//)
   assert.match(installer, /sha256sum (?:--check|-c)/)
   assert.match(installer, /amd64\) alpine_arch=x86_64/)
   assert.match(installer, /arm64\) alpine_arch=aarch64/)

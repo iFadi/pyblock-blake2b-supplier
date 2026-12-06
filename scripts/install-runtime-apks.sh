@@ -4,7 +4,7 @@ set -eu
 readonly lock_dir=/tmp/dependency-locks
 readonly apk_lock="$lock_dir/runtime-apk.lock"
 readonly tor_hash_lock="$lock_dir/tor-apk-sha256.lock"
-readonly tor_version=0.4.9.14-r0
+readonly tor_version=0.4.9.18-r0
 
 case "${TARGETARCH:-}" in
     amd64) alpine_arch=x86_64 ;;
@@ -22,7 +22,7 @@ if [ -z "$tor_sha256" ]; then
 fi
 
 readonly tor_apk=/tmp/tor.apk
-readonly tor_url="https://dl-cdn.alpinelinux.org/alpine/edge/community/$alpine_arch/tor-$tor_version.apk"
+readonly tor_url="https://dl-cdn.alpinelinux.org/alpine/v3.24/community/$alpine_arch/tor-$tor_version.apk"
 readonly installed_before=/tmp/apk-installed-before
 readonly installed_after=/tmp/apk-installed-after
 readonly added_after=/tmp/apk-added-after
