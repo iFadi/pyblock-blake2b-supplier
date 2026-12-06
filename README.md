@@ -29,6 +29,17 @@ credentials, and transport preference before starting the service.
 See [`instructions.md`](instructions.md) for the full first-run walkthrough
 and health-state reference.
 
+### Signing key
+
+From `v1.0.0-rev16` on, packages from this repo are signed with my StartOS package key, Ed25519,
+fingerprint `SHA256:YuMTiezqh6RusKEu0NorSWgUjBbDbOlHuWBnhmcsaN8`. Releases up to `v1.0.0-rev15`
+were signed with an older key (`SHA256:KmU3cW7vc/uysSkPGqEkNyQTEqdqK5cvYeZfCRDuldM`), which is no
+longer used. The public key is in
+[`signing-key.pem`](signing-key.pem) and published at
+[iFadi/startos-signing-key](https://github.com/iFadi/startos-signing-key), which also says how
+to check and trust it. To trust it on StartOS: **System → Trusted Keys → Add key**, for
+service packages only, never for StartOS updates.
+
 ---
 
 ## Overview
