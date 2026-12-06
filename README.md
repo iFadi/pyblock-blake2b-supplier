@@ -129,7 +129,7 @@ StartOS device
 
 | Header | Value |
 |---|---|
-| `X-PyBLOCK-UA` | Node `subversion` string from `getnetworkinfo` |
+| `X-PyBLOCK-UA` | Node `subversion` string from `getnetworkinfo`; nothing is published until it is known |
 | `X-PyBLOCK-User` | Payout address |
 | `X-PyBLOCK-Name` | Supplier name (omitted if not configured) |
 | `Content-Encoding` | `gzip` when compression reduces payload size |
@@ -143,7 +143,7 @@ StartOS device
 | `healthy_active` | Success | PyBLOCK accepted your most recent template |
 | `node_unsynced` | Loading | Node is in initial block download, behind its known headers, or returned invalid synchronization data |
 | `starting` | Starting | Supplier has started; first publish not yet sent |
-| `node_unavailable` | Failure | RPC unreachable or credentials rejected |
+| `node_unavailable` | Failure | RPC unreachable, credentials rejected, or node user agent not readable yet |
 | `gbt_unsupported` | Failure | Node rejected the `blake2b` GBT rule |
 | `tor_unavailable` | Failure | Local Tor proxy is unavailable or cannot build a circuit |
 | `pyblock_unreachable` | Failure | Tor answered, but the configured PyBLOCK onion target could not be reached |

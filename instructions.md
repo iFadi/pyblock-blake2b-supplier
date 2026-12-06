@@ -86,7 +86,9 @@ supplier process that wrote it is still alive:
   message — open **Actions → Configure** and correct it. If it says the RPC host could not be
   resolved, install and start a BLAKE2b-capable Bitcoin node, then restart this service.
 - `node_unavailable`: The node's JSON-RPC endpoint could not be reached, or rejected the
-  credentials. Check **RPC Username** and **RPC Password**.
+  credentials. Check **RPC Username** and **RPC Password**. The same state is shown while the
+  node's user agent cannot be read yet (for example while the node is still starting); the
+  supplier keeps retrying and publishes nothing until it has it.
 - `gbt_unsupported`: Your node rejected the `blake2b` rule — it is not a BLAKE2b-capable build.
   Only Bitcoin Knots ≥ 29.4 (rc4) following the BLAKE2b fork supports this.
 - `tor_unavailable`: Tor is selected but a circuit to PyBLOCK could not be built. The message

@@ -159,13 +159,19 @@ class PyblockPublisher:
                 f"Tor SOCKS5 proxy not ready at {TOR_PROXY_HOST}:{TOR_PROXY_PORT}"
             )
 
+        # PyBLOCK identifies the node by this header and bans the payout
+        # address when it does not name Bitcoin Knots. Sending a made-up value
+        # is therefore worse than not publishing at all.
+        if not isinstance(self.node_ua, str) or not self.node_ua.strip():
+            raise PublishError("Node user agent unknown; refusing to publish")
+
         body = json.dumps(gbt).encode()
         body_gz = gzip.compress(body)
         use_gzip = len(body_gz) < len(body)
 
         headers = {
             "Content-Type": "application/json",
-            "X-PyBLOCK-UA": self.node_ua or "pyblock-blake2b-supplier/1.0.0",
+            "X-PyBLOCK-UA": self.node_ua,
             "X-PyBLOCK-User": self.config.payout_address,
         }
         if self.config.supplier_name:

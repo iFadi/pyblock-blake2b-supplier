@@ -16,6 +16,10 @@ Startup order is deliberate and fails closed at every step:
   5. When Tor is the selected network, prove a circuit can actually be built to
      the publish target before entering the loop. There is no clearnet fallback.
 
+Inside the loop, the node's user agent is read before the first publish and
+again after every node outage. PyBLOCK bans the payout address when that
+header does not name Bitcoin Knots, so no template is published without it.
+
 Any exception that escapes all of that is caught at the top level and recorded
 as "failed" before the process exits — the health file is never left saying
 "starting" after the process is gone.
@@ -49,6 +53,22 @@ HEARTBEAT_INTERVAL_S = 15
 
 # How long to wait between retries when config is invalid or Tor is unusable.
 RETRY_INTERVAL_S = 10
+
+
+def _read_node_ua(rpc: BitcoinRPC) -> tuple[str, str]:
+    """Read the node's user agent (``subversion``) for the X-PyBLOCK-UA header.
+
+    Returns ``(ua, "")`` on success and ``("", reason)`` otherwise. PyBLOCK
+    identifies the node by this string and bans the payout address when it
+    does not name Bitcoin Knots, so a missing value must never be papered over.
+    """
+    try:
+        subversion = rpc.getnetworkinfo().get("subversion")
+    except Exception as e:
+        return "", f"Node user agent unavailable: {e}"
+    if not isinstance(subversion, str) or not subversion.strip():
+        return "", "Node user agent unavailable: the node reported none"
+    return subversion.strip(), ""
 
 
 def _valid_chain_height(value: object) -> bool:
@@ -210,15 +230,10 @@ def run() -> None:
 
     rpc = BitcoinRPC(config)
 
-    # ── Fetch node UA (best-effort; used as X-PyBLOCK-UA header) ──────────
+    # The node UA (X-PyBLOCK-UA header) is read inside the loop, once the node
+    # answers, and read again after every node outage. Nothing is published
+    # without it.
     node_ua = ""
-    try:
-        net_info = rpc.getnetworkinfo()
-        node_ua = net_info.get("subversion", "")
-        log.info("Node UA: %s", node_ua)
-    except Exception as e:
-        log.warning("Could not fetch node UA: %s", e)
-
     publisher = PyblockPublisher(config, node_ua=node_ua)
 
     last_height: int | None = None
@@ -231,6 +246,7 @@ def run() -> None:
         except RPCError as e:
             msg = f"RPC error: {e}"
             log.warning(msg)
+            node_ua = publisher.node_ua = ""
             health.set("node_unavailable", msg)
             write_health(health)
             last_write = time.time()
@@ -239,6 +255,7 @@ def run() -> None:
         except Exception as e:
             msg = f"Unexpected RPC error: {e}"
             log.warning(msg)
+            node_ua = publisher.node_ua = ""
             health.set("node_unavailable", msg)
             write_health(health)
             last_write = time.time()
@@ -256,6 +273,24 @@ def run() -> None:
             continue
 
         assert height is not None  # guaranteed by _node_sync_status
+
+        # ── Node UA gate: retry until known, never publish without it ──────
+        if not node_ua:
+            node_ua, msg = _read_node_ua(rpc)
+            if not node_ua:
+                log.warning(msg)
+                health.set("node_unavailable", msg)
+                write_health(health)
+                last_write = time.time()
+                time.sleep(POLL_INTERVAL_S)
+                continue
+            publisher.node_ua = node_ua
+            log.info("Node UA: %s", node_ua)
+            if "knots" not in node_ua.lower():
+                log.warning(
+                    "Node UA does not name Bitcoin Knots; PyBLOCK accepts only "
+                    "Knots and may ban the payout address"
+                )
         now = time.time()
         elapsed = now - last_sent
 
