@@ -7,6 +7,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Changed
+- README rewritten to the section layout of the [Start9 packaging guide](https://docs.start9.com/packaging) (image, volume, file model, dependency, network, first run, actions, tasks, health check, backup, limitations, quick reference), without version numbers. Build instructions and the screenshot note moved to `CONTRIBUTING.md`; installation is a short paragraph at the top.
+- Added `AGENTS.md` (rules for changing the package, and the open gaps against the packaging guide) and `CLAUDE.md`, which only includes it. `TODO.md` is removed; its two items are in that list.
 - README: the install section now leads with the registry `https://start9.asbih.com`, which carries this package from `1.0.0:16`; sideloading from the GitHub release stays documented.
 
 ## [1.0.0-rev16] — 2026-12-06
