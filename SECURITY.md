@@ -4,7 +4,7 @@
 
 | Version | Supported |
 |---|---|
-| 1.0.x | Yes |
+| 1.0.x | No: the package is retired, see [README.md](README.md) |
 
 ## Reporting a vulnerability
 

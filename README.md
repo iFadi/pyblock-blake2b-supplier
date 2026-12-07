@@ -4,6 +4,15 @@
 
 # PyBLOCK BLAKE2b Supplier on StartOS
 
+> **Retired (December 2026).** PyBLOCK moved its pools to DATUM: miners now build their blocks
+> on their own node through their own DATUM gateway, and the Carousel no longer uses templates
+> from suppliers. This package therefore has no purpose any more. There will be no further
+> releases, it has been removed from the registry `https://start9.asbih.com`, and this
+> repository is archived. If you still have it installed, uninstall it; your Bitcoin node is
+> not affected. PyBLOCK describes the change and what to run instead on its
+> [transition page](https://b.pyblock.xyz:8443/transition.php). The rest of this document
+> describes the last release as it was.
+
 > Everything not listed in this document should behave the same as upstream
 > PyBLOCK BLAKE2b Supplier. If a feature, setting, or behavior is not mentioned here,
 > the upstream documentation is accurate and fully applicable — see the
@@ -14,10 +23,8 @@ and publishes them to the PyBLOCK Carousel mining pool. The supplier and its Sta
 developed together in [this repository](https://github.com/iFadi/pyblock-blake2b-supplier), so
 there is no separate upstream project.
 
-To install it, add the registry `https://start9.asbih.com` on your server, or sideload the
-`.s9pk` for your architecture from the
-[latest release](https://github.com/iFadi/pyblock-blake2b-supplier/releases/latest) after
-checking it against the release's `SHA256SUMS`. Releases are signed with the key in
+The `.s9pk` files of past releases remain on the
+[releases page](https://github.com/iFadi/pyblock-blake2b-supplier/releases). They are signed with the key in
 [`signing-key.pem`](signing-key.pem), published at
 [iFadi/startos-signing-key](https://github.com/iFadi/startos-signing-key).
 
