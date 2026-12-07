@@ -38,6 +38,30 @@ public issue.
 4. Open a pull request against `main` with a clear description of what changed
    and why.
 
+## Building locally
+
+You need Node.js 20 or later with npm, Docker, `start-cli`
+(`curl -fsSL https://start9.com/start-cli/install.sh | sh`) and the packaging tools
+`squashfs-tools`, `squashfs-tools-ng` and `jq`.
+
+```sh
+npm ci
+npm run build   # bundle the StartOS code into javascript/, no package
+make x86        # x86_64 package
+make arm        # aarch64 package
+make arches     # both
+```
+
+The result is `pyblock-blake2b-supplier_x86_64.s9pk` or `_aarch64.s9pk`. Packages built this
+way, and the artifacts of the Package workflow, are for testing only; distributable packages
+are the signed release assets.
+
+## Screenshots
+
+`docs/screenshots/configure.png` is a capture of the Configure form from a real server, with
+the payout address and RPC values redacted. Follow `docs/screenshots/CAPTURE.md` when replacing
+it; generated or mock-up screenshots are not accepted.
+
 ## Code style
 
 - Python: follow existing style; no external formatter is enforced, but keep

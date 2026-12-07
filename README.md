@@ -1,338 +1,269 @@
-# PyBLOCK BLAKE2b Supplier — StartOS Package
+<p align="center">
+  <img src="icon.svg" alt="PyBLOCK BLAKE2b Supplier Logo" width="21%">
+</p>
 
-[![CI](https://github.com/iFadi/pyblock-blake2b-supplier/actions/workflows/ci.yml/badge.svg)](https://github.com/iFadi/pyblock-blake2b-supplier/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+# PyBLOCK BLAKE2b Supplier on StartOS
 
-Publishes BLAKE2b block templates from a local Bitcoin Knots node to the
-[PyBLOCK Carousel](https://b.pyblock.xyz:8443/suppliers.php) mining pool.
-Packaged for StartOS 0.4.0.2 or later using the TypeScript Package API.
+> Everything not listed in this document should behave the same as upstream
+> PyBLOCK BLAKE2b Supplier. If a feature, setting, or behavior is not mentioned here,
+> the upstream documentation is accurate and fully applicable — see the
+> Documentation section of `instructions.md` for links.
 
----
+PyBLOCK BLAKE2b Supplier reads block templates from the Bitcoin node on the same StartOS server
+and publishes them to the PyBLOCK Carousel mining pool. The supplier and its StartOS package are
+developed together in [this repository](https://github.com/iFadi/pyblock-blake2b-supplier), so
+there is no separate upstream project.
 
-## Download / Installation
-
-The easiest way is my registry: on your StartOS server open **System → Registries → Add
-registry** and enter `https://start9.asbih.com`. The package then appears in the Marketplace, and
-so do later versions. The registry offers my signing key for trust (see below).
-
-To install by hand instead, download the latest stable StartOS package from GitHub:
-
-- [x86_64 `.s9pk`](https://github.com/iFadi/pyblock-blake2b-supplier/releases/latest/download/pyblock-blake2b-supplier_x86_64.s9pk)
-- [aarch64 `.s9pk`](https://github.com/iFadi/pyblock-blake2b-supplier/releases/latest/download/pyblock-blake2b-supplier_aarch64.s9pk)
-- [SHA256 checksums](https://github.com/iFadi/pyblock-blake2b-supplier/releases/latest/download/SHA256SUMS)
-- [Latest stable release page](https://github.com/iFadi/pyblock-blake2b-supplier/releases/latest)
-
-Most current Start9/StartOS x86 machines use **x86_64**. Verify your server's
-architecture before sideloading, then install the downloaded `.s9pk` through
-your StartOS side-loading workflow.
-
-After installation, StartOS creates a critical **Configure PyBLOCK BLAKE2b
-Supplier** task. Open that task and fill in your payout address, RPC
-credentials, and transport preference before starting the service.
-
-See [`instructions.md`](instructions.md) for the full first-run walkthrough
-and health-state reference.
-
-### Signing key
-
-From `v1.0.0-rev16` on, packages from this repo are signed with my StartOS package key, Ed25519,
-fingerprint `SHA256:YuMTiezqh6RusKEu0NorSWgUjBbDbOlHuWBnhmcsaN8`. Releases up to `v1.0.0-rev15`
-were signed with an older key (`SHA256:KmU3cW7vc/uysSkPGqEkNyQTEqdqK5cvYeZfCRDuldM`), which is no
-longer used. The public key is in
-[`signing-key.pem`](signing-key.pem) and published at
-[iFadi/startos-signing-key](https://github.com/iFadi/startos-signing-key), which also says how
-to check and trust it. To trust it on StartOS: **System → Trusted Keys → Add key**, for
-service packages only, never for StartOS updates.
+To install it, add the registry `https://start9.asbih.com` on your server, or sideload the
+`.s9pk` for your architecture from the
+[latest release](https://github.com/iFadi/pyblock-blake2b-supplier/releases/latest) after
+checking it against the release's `SHA256SUMS`. Releases are signed with the key in
+[`signing-key.pem`](signing-key.pem), published at
+[iFadi/startos-signing-key](https://github.com/iFadi/startos-signing-key).
 
 ---
 
-## Overview
+## Table of Contents
 
-This package connects to the local `bitcoind` dependency on your StartOS
-device, calls `getblocktemplate` with the `segwit` and `blake2b` rules, and
-submits the resulting template to PyBLOCK every ≤20 seconds and immediately
-on every new block.
-
-**Outbound-only.** No inbound ports are opened. Your private keys, wallet
-seed, and RPC credentials never leave the device.
-
-**Tor by default.** Templates are published through the package's own Tor
-daemon to PyBLOCK's onion service. Clearnet is an opt-in alternative; the
-service fails rather than silently downgrading when Tor is selected but
-unavailable.
-
----
-
-## Features
-
-- Polls block and header heights every 2 s; publishes only from a synchronized tip
-- GBT rules: `segwit` + `blake2b` (required for BLAKE2b Carousel eligibility)
-- Tor-first transport: routes to PyBLOCK's `.onion` via an in-container Tor daemon
-- Clearnet fallback available as explicit opt-in
-- Eight distinct health states reported to StartOS
-- Payout address validated locally against the PyBLOCK address regex
-- RPC credentials stored in the package's persistent volume; never written to logs
-- Zero inbound surface: no listening ports, no ControlPort on the Tor daemon
+- [Image and Container Runtime](#image-and-container-runtime)
+- [Volume and Data Layout](#volume-and-data-layout)
+- [File Models](#file-models)
+- [Dependencies](#dependencies)
+- [Network Access and Interfaces](#network-access-and-interfaces)
+- [Installation and First-Run Flow](#installation-and-first-run-flow)
+- [Actions](#actions)
+- [Tasks](#tasks)
+- [Health Checks](#health-checks)
+- [Backups and Restore](#backups-and-restore)
+- [Limitations and Differences](#limitations-and-differences)
+- [Quick Reference for AI Consumers](#quick-reference-for-ai-consumers)
 
 ---
 
-## Requirements
+## Image and Container Runtime
 
-- StartOS 0.4.0.2 or later
-- `bitcoind` (Bitcoin Knots ≥ 29.4.1 with BLAKE2b support) installed and
-  running on the same server — required dependency; remote nodes are not supported
-- `datacarrier=0` in your node's `bitcoin.conf` (PyBLOCK rejects templates
-  containing OP_RETURN outputs)
-- A BLAKE2b-chain payout address and dedicated RPC credentials for this supplier
+The package builds its own image and runs the supplier as one long-lived Python process, with a
+Tor client beside it when Tor is the selected transport.
+
+| Property      | Value                                                                         |
+| ------------- | ----------------------------------------------------------------------------- |
+| Image source  | Custom `Dockerfile` in this repository, on a digest-pinned Python Alpine base |
+| Architectures | x86_64, aarch64                                                               |
+| Entrypoint    | Custom: `/usr/local/bin/docker_entrypoint.sh`                                 |
+| Subcontainer  | `pyblock-sub`: runs the entrypoint, the supplier loop and the Tor client      |
+
+The entrypoint reads the transport from `config.yaml`. With Tor selected it starts the Tor
+client as the unprivileged `tor` user, waits up to a minute for its local SOCKS port, and exits
+with an error if the port never opens. It then replaces itself with the supplier
+(`python3 -m supplier.main`). The Tor configuration is part of the image and cannot be changed
+from the volume: the SOCKS port listens on loopback only and there is no control port.
+
+Every package added to the base image, the Tor package and all Python dependencies are pinned by
+version and checksum for both architectures, so a changed artifact stops the build.
+
+## Volume and Data Layout
+
+The package has one volume, which holds the configuration and the supplier's own status files.
+
+| Volume | Mount point    | Contents                                     |
+| ------ | -------------- | -------------------------------------------- |
+| `main` | `/root/start9` | `config.yaml`, `health.json`, `supplier.pid` |
+
+`health.json` is the state the supplier loop last recorded, with a timestamp; `supplier.pid` is
+the process that wrote it. Both are rewritten continuously and carry nothing worth keeping. There
+is no database and no `store.json`. Tor keeps its state in `/var/lib/tor` inside the container,
+outside the volume, so it is rebuilt on every start.
+
+## File Models
+
+The package owns one configuration file, `config.yaml` on the `main` volume, in YAML. It is
+created by the Configure action; nothing is written at install time.
+
+| Key              | Written by                  | Hand edit survives?                                   |
+| ---------------- | --------------------------- | ----------------------------------------------------- |
+| `payout-address` | Configure action            | Until the next Configure save                         |
+| `supplier-name`  | Configure action            | Until the next Configure save                         |
+| `rpc-user`       | Configure action            | Until the next Configure save                         |
+| `rpc-password`   | Configure action            | Until a Configure save that enters a new password     |
+| `network`        | Configure action            | Until the next Configure save                         |
+| `rpc-host`       | The package, on every start | No: re-asserted from the Bitcoin dependency's address |
+| `rpc-port`       | The package, on every start | No: re-asserted from the Bitcoin dependency's address |
+
+While the Bitcoin dependency is not installed, `rpc-host` and `rpc-port` are left as they were.
+Every write replaces the whole file atomically and creates it readable by its owner only,
+because it holds the node's RPC password. A hand-edited file is read leniently: a missing or
+malformed key falls back to its default, and the supplier validates the result again before
+using it, reporting a configuration error in the health check where a value is unusable.
+
+No setting is delivered by environment variable. The supplier reads a few `PYBLOCK_*` variables
+that move its file paths and change its Tor and health timeouts; the package sets none of them,
+so the built-in defaults always apply.
+
+## Dependencies
+
+The package has one dependency, and it is required: a Bitcoin node on the same server, under
+the package id `bitcoind`.
+
+- **Why:** the supplier's only input is `getblocktemplate` from that node, requested with the
+  `segwit` and `blake2b` rules. The node must therefore be a BLAKE2b-capable Bitcoin Knots
+  build; a node without that rule is installed and running as far as StartOS is concerned, but
+  the supplier's health check then fails with `gbt_unsupported`.
+- **State required:** the node must be running. No health check of the node is required before
+  this service starts; the supplier checks sync state and template support itself.
+- **Mounted volumes:** none. The supplier talks to the node over its JSON-RPC interface only,
+  at an address resolved from the dependency on every start.
+- **Credentials:** not taken from the dependency. The user enters an RPC username and password
+  in the Configure action.
+
+## Network Access and Interfaces
+
+The package exposes no interface and opens no listening port; all traffic is outbound.
+
+| Destination           | Transport                              | Purpose                              |
+| --------------------- | -------------------------------------- | ------------------------------------ |
+| Bitcoin node JSON-RPC | Internal StartOS network               | Sync state, user agent and templates |
+| PyBLOCK onion service | The package's own Tor client (default) | Publishing templates                 |
+| PyBLOCK pool endpoint | Clearnet HTTP, only when selected      | Publishing templates                 |
+
+PyBLOCK receives the block template, the payout address, the optional supplier name and the
+node's user agent string, and nothing else. With Tor selected the supplier never falls back to
+clearnet: if no circuit can be built it stops publishing and reports the fault.
+
+## Installation and First-Run Flow
+
+Installation writes no configuration and starts nothing; the service cannot start until the
+Configure task has been completed.
+
+1. On install the package raises a critical task that points to the Configure action (see
+   [Tasks](#tasks)).
+2. The user saves a payout address, the node's RPC username and password and the transport. No
+   credential is generated or fetched automatically.
+3. On every start the package writes the node's current RPC address into `config.yaml`, then
+   launches the supplier. With Tor selected, the supplier proves a circuit to PyBLOCK before
+   it publishes anything.
+
+The Configure action is only available while the service is stopped, so a change always takes
+effect on the next start.
+
+## Actions
+
+The package has two actions, both user-facing; neither is hidden.
+
+**Configure** (`config`)
+
+- **When to run it:** at first setup, and later to change the payout address, supplier name,
+  RPC credentials or transport, for example after the node's RPC password was changed.
+- **What it changes:** `config.yaml` on the `main` volume. An empty password field keeps the
+  stored password; a filled one replaces it exactly as typed.
+- **Cost:** instant, but the service must be stopped first, so publishing pauses for as long as
+  the service stays stopped.
+- **Repeat safety:** safe to repeat; saving the same values again changes nothing.
+- **What happens next:** nothing until the service is started; the new values apply from that
+  start.
+- **Outputs:** none. The stored RPC password is never shown or prefilled.
+
+**Supplier Dashboard** (`dashboard-url`)
+
+- **When to run it:** to check from PyBLOCK's side whether templates are arriving.
+- **What it changes:** nothing; it only reads `config.yaml`.
+- **Cost:** instant, with no effect on the running service.
+- **Repeat safety:** safe to repeat at any time.
+- **Outputs:** the address of the supplier's public status page on PyBLOCK, derived from the
+  saved payout address, as a copyable value. If no valid payout address is stored it returns an
+  explanation instead of an address.
+
+## Tasks
+
+The package creates one task, and it blocks startup until it is cleared.
+
+- **What raises it:** at install, update or restore, `config.yaml` lacks a payout address, an
+  RPC username or an RPC password.
+- **Severity:** `critical`. The service cannot be started while it is open.
+- **What clears it:** running the Configure action successfully. It does not return afterwards
+  unless one of the three values is later removed from the file by hand.
+- **Where it appears:** on this service's own page. The package creates no task on the Bitcoin
+  node.
+
+## Health Checks
+
+The package has one check, `primary`, shown as "PyBLOCK Publisher". It reports the state the
+supplier loop last recorded, and it succeeds only while that record is at most a minute old and
+the process that wrote it is still alive.
+
+| Recorded state        | Result   | What it means and what to do                                                                                                                                                                                 |
+| --------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `healthy_active`      | Success  | PyBLOCK accepted the most recent template.                                                                                                                                                                   |
+| `starting`            | Starting | The supplier is up but has not published yet. Normal for the first minutes, longer while Tor builds a circuit.                                                                                               |
+| `node_unsynced`       | Loading  | The node is still syncing or its block tip trails its headers. Wait; publishing resumes by itself.                                                                                                           |
+| `node_unavailable`    | Failure  | The node's RPC is unreachable, refused the credentials, or its user agent is not readable yet. Right after a node restart this clears by itself; otherwise check the RPC username and password in Configure. |
+| `gbt_unsupported`     | Failure  | The node rejected the `blake2b` template rule: it is not a BLAKE2b-capable build. Replace the node.                                                                                                          |
+| `tor_unavailable`     | Failure  | The local Tor client is not running or cannot build a circuit. The supplier keeps retrying; a restart of the service starts Tor afresh.                                                                      |
+| `pyblock_unreachable` | Failure  | Tor works, but PyBLOCK's onion service did not answer. Usually a fault on the pool's side; wait.                                                                                                             |
+| `pyblock_rejected`    | Failure  | PyBLOCK refused the template; the message carries the pool's reason. See below.                                                                                                                              |
+| `config_error`        | Failure  | A stored value is missing or invalid; the message names it. Stop the service and run Configure.                                                                                                              |
+
+A failure that says the health state is stale or unavailable means the supplier process itself
+has stopped or hung; the service log shows why.
+
+The most common `pyblock_rejected` reason is a template that contains data-carrier (OP_RETURN)
+transactions, which PyBLOCK's spam filter refuses. The fix is on the node, not in this package:
+turn off relaying of such transactions (`datacarrier=0`) on the node this service depends on,
+then restart that node. If the server runs more than one Bitcoin node, the setting must be
+changed on the one with the package id `bitcoind`.
+
+## Backups and Restore
+
+The `main` volume is copied wholesale; there is no database to dump.
+
+A backup therefore contains `config.yaml`, including the payout address and the node's RPC
+password, plus the two status files, which are overwritten on the first start. Nothing is
+excluded. A restored instance needs no reconfiguration: the Configure task is not raised
+because the file is complete, and the node's RPC address is resolved again on start. It does
+need the Bitcoin node to be installed, running and still accepting the stored credentials. Tor
+state is not backed up, so the first start after a restore builds new circuits.
+
+## Limitations and Differences
+
+The following is unavailable or deliberately restricted.
+
+1. Only a node on the same StartOS server can be used. There is no setting for a remote node:
+   an RPC address entered by hand would put a third party between the supplier and the
+   templates that carry the payout address.
+2. The node's RPC host and port are shown in the Configure form but cannot be edited.
+3. RPC credentials are not obtained from the node automatically; the user enters them, and must
+   enter them again after changing them on the node.
+4. The package cannot change settings on the node. Settings PyBLOCK requires of the node are
+   described in `instructions.md` and must be applied there.
+5. Configuration can only be changed while the service is stopped.
+6. The Tor configuration is fixed in the image: no bridges, no custom Tor settings, and no use
+   of the Tor service on the StartOS server.
+7. There is no web interface. Status is the health check, the service log and the Supplier
+   Dashboard action.
+8. A Bitcoin node without BLAKE2b template support satisfies the dependency in StartOS but not
+   in practice; the service then stays unhealthy.
+9. The payout split is set by the pool operator. The package neither enforces nor guarantees it.
 
 ---
 
-## Architecture
+## Quick Reference for AI Consumers
 
+```yaml
+package_id: pyblock-blake2b-supplier
+image: dockerBuild (Dockerfile in this repository)
+architectures: [x86_64, aarch64]
+subcontainers: [pyblock-sub]
+volumes:
+  main: /root/start9
+file_models:
+  - config.yaml
+startos_managed_env_vars: []
+dependencies: [bitcoind]
+interfaces: {}
+actions:
+  - config
+  - dashboard-url
+tasks:
+  - { action: config, severity: critical }
+health_checks:
+  - primary
 ```
-StartOS device
-│
-├── Bitcoin Knots BLAKE2b node  (separate StartOS package: bitcoind)
-│   └── JSON-RPC on port 8332 (internal, never forwarded)
-│
-└── pyblock-blake2b-supplier  (this package)
-    ├── supplier/main.py          — main event loop
-    ├── supplier/bitcoin_rpc.py   — JSON-RPC client (direct, no proxy)
-    ├── supplier/pyblock.py       — HTTP POST publisher (via Tor SOCKS5)
-    ├── supplier/config.py        — config loader + validator
-    ├── supplier/health.py        — state machine → /root/start9/health.json
-    ├── supplier/tor.py           — Tor readiness probe and SOCKS helpers
-    ├── scripts/docker_entrypoint.sh  — starts Tor daemon, then Python loop
-    └── startos/                  — StartOS TypeScript Package API
-        ├── manifest/index.ts     — package manifest
-        ├── main.ts               — daemon + health check wiring
-        ├── backups.ts            — volume backup/restore
-        ├── dependencies.ts       — bitcoind dependency declaration
-        ├── actions/config.ts     — Configure action (payout address, RPC, transport)
-        ├── actions/dashboard-url.ts — Supplier Dashboard action (copyable status page URL)
-        ├── init/index.ts         — lifecycle hooks + first-run setup task
-        └── versions/current.ts  — version + release notes
-```
-
-### Loop invariant
-
-| Parameter | Value |
-|---|---|
-| Poll interval | 2 s |
-| Max publish interval | 20 s |
-| GBT rules | `segwit`, `blake2b` |
-
-### Transport endpoints
-
-| Mode | Endpoint |
-|---|---|
-| Tor (default) | `http://qzhxvlnzfir7pwmsheadahe6hejqkvb3z5nn35ils32hptgpwuzabhyd.onion/` |
-| Clearnet | `http://pool.pyblock.xyz:5800/` |
-
-### Headers sent to PyBLOCK
-
-| Header | Value |
-|---|---|
-| `X-PyBLOCK-UA` | Node `subversion` string from `getnetworkinfo`; nothing is published until it is known |
-| `X-PyBLOCK-User` | Payout address |
-| `X-PyBLOCK-Name` | Supplier name (omitted if not configured) |
-| `Content-Encoding` | `gzip` when compression reduces payload size |
-
----
-
-## Health states
-
-| State | StartOS result | Meaning |
-|---|---|---|
-| `healthy_active` | Success | PyBLOCK accepted your most recent template |
-| `node_unsynced` | Loading | Node is in initial block download, behind its known headers, or returned invalid synchronization data |
-| `starting` | Starting | Supplier has started; first publish not yet sent |
-| `node_unavailable` | Failure | RPC unreachable, credentials rejected, or node user agent not readable yet |
-| `gbt_unsupported` | Failure | Node rejected the `blake2b` GBT rule |
-| `tor_unavailable` | Failure | Local Tor proxy is unavailable or cannot build a circuit |
-| `pyblock_unreachable` | Failure | Tor answered, but the configured PyBLOCK onion target could not be reached |
-| `pyblock_rejected` | Failure | PyBLOCK rejected the template (often: OP_RETURN in mempool) |
-| `config_error` | Failure | Missing or invalid configuration value |
-
-The health check fails closed: it reports success only when the recorded
-state is fresh (≤60 s) and the supplier process is still alive.
-Tor readiness uses short, heartbeat-safe connection attempts inside the longer
-startup retry window, so an unreachable onion target is not misreported as a
-stalled supplier process. Tor mode never falls back to clearnet.
-
----
-
-## Build
-
-### Prerequisites
-
-```sh
-# Node.js ≥ 20 + npm
-node --version
-npm --version
-
-# start-cli (for packaging .s9pk files)
-curl -fsSL https://start9.com/start-cli/install.sh | sh
-
-# squashfs-tools (packaging dependency)
-sudo apt install -y squashfs-tools squashfs-tools-ng jq
-
-# Docker (for running unit tests via the Dockerfile test stage)
-docker --version
-```
-
-### Install SDK dependencies
-
-```sh
-npm ci
-```
-
-### TypeScript type check
-
-```sh
-npm run check
-```
-
-### TypeScript security tests
-
-```sh
-npm test
-```
-
-Covers first-save password rejection, exact retention, exact rotation, and
-non-disclosure through logs and Configure form defaults.
-
-### Unit tests (via Docker build stage)
-
-```sh
-docker build --target test -t pyblock-blake2b-supplier-test .
-```
-
-Runs the full Python test suite inside the Docker `test` stage. No containers
-remain running after the build completes.
-
-### Unit tests (direct, no Docker)
-
-If Python 3.12+ and the required packages are available locally:
-
-```sh
-python3 -m pytest tests/ -v
-```
-
-Dependencies: `pyyaml`, `PySocks`, `pytest`.
-
-Container and Python dependencies are version- and hash-locked for both
-supported architectures. See
-[dependency lock maintenance](CONTRIBUTING.md#dependency-lock-maintenance) for
-the maintained reproducibility boundary and update procedure.
-
-### Bundle TypeScript (no .s9pk output)
-
-```sh
-npm run build
-```
-
-Produces `javascript/index.js` — the bundled StartOS ABI used during packaging.
-
-### Build .s9pk package (requires start-cli)
-
-```sh
-make x86        # x86_64 only
-make arm        # aarch64 only
-make arches     # both architectures
-```
-
-Outputs: `pyblock-blake2b-supplier_x86_64.s9pk` or `_aarch64.s9pk`.
-
-### GitHub package builds
-
-CI builds x86_64 and aarch64 `.s9pk` packages for verification. Temporary
-GitHub Actions workflow artifacts are test-only and are not distributable
-releases.
-
-Official distributable packages are signed `.s9pk` GitHub Release assets
-published with `SHA256SUMS`. See the
-[maintainer release and signing details](CONTRIBUTING.md#maintainer-release-runbook).
-
----
-
-## Configuration
-
-The service reads its runtime config from `/root/start9/config.yaml` (written by
-the StartOS Configure action). The operator must supply:
-
-| Field | Required | Description |
-|---|---|---|
-| Payout Address | Yes | BLAKE2b-chain address for coinbase splits |
-| RPC Username | Yes | `rpcuser` from your Bitcoin Knots node |
-| RPC Password | First save | `rpcpassword` from your node; later, leave blank to retain it or enter a new value to rotate it |
-| Supplier Name | No | Public display name on PyBLOCK's suppliers page |
-| Network Mode | Yes | `tor` (recommended) or `clearnet` |
-
-RPC host and port are resolved automatically from the local `bitcoind`
-dependency on every start and are shown read-only in the Configure form.
-The masked RPC password is never prefilled or returned to the browser. A blank
-field on a later save retains the exact stored value; the first save requires a
-password, and any later nonblank value replaces it without transformation.
-
----
-
-## Security
-
-- **No inbound ports.** The service opens zero listening sockets.
-- **Credential isolation.** The RPC password is stored in the package's
-  persistent volume and is never written to logs or error messages. Storage
-  encryption depends on the operator's StartOS host configuration.
-- **Minimal disclosure to PyBLOCK.** The pool receives only: the block template
-  JSON, the payout address, the optional supplier name, and the node user-agent
-  string.
-- **Tor-or-fail.** When Tor is selected, the service proves a live circuit to the
-  publish target before entering the main loop. It never silently falls back to
-  clearnet.
-- **Payout address validation.** The address is validated locally against the
-  PyBLOCK pattern before use.
-- **Tor daemon hardened.** `SocksPolicy` restricts the proxy to loopback only;
-  no `ControlPort` is opened.
-
-See [SECURITY.md](SECURITY.md) for the vulnerability reporting process.
-
----
-
-## Screenshots
-
-![Configure form with sensitive values redacted](docs/screenshots/configure.png)
-
-This genuine StartOS Configure capture uses opaque redactions for the payout
-address, RPC endpoint, and RPC username. The saved RPC password is never
-returned to the form. On later edits, leave the password field blank to keep
-the stored value or enter a new value to rotate it.
-
-See [`docs/screenshots/CAPTURE.md`](docs/screenshots/CAPTURE.md) for the capture
-and redaction checklist. Generated or mockup screenshots are not accepted.
-
----
-
-## Payout terms disclaimer
-
-PyBLOCK's documented split for the Carousel is 96% miner · 3% supplier · 1%
-PyBLOCK. These are pool-operator terms; this package does not hard-code or
-guarantee any percentage. Verify current terms at
-https://b.pyblock.xyz:8443/suppliers.php before relying on them.
-
----
-
-## License
-
-[MIT](LICENSE) — Copyright © 2026 Fadi Asbih
-
----
-
-## Donate
-
-Support the project at [donate.asbih.com](https://donate.asbih.com/).
-
----
-
-## Contributing
-
-See [CONTRIBUTING.md](CONTRIBUTING.md).

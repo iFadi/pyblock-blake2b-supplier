@@ -39,8 +39,9 @@ The following are out of scope:
 
 ## Security design notes
 
-See the Security section of [README.md](README.md) for the threat model and
-key design decisions (no inbound ports, Tor-or-fail, credential isolation).
+[README.md](README.md) describes the design decisions that matter here: no
+inbound ports and Tor-or-fail under "Network Access and Interfaces", and how the
+RPC password is stored under "File Models".
 
 The masked RPC password is never returned in Configure form defaults. A blank
 subsequent submission retains the exact stored value, while a nonblank value
