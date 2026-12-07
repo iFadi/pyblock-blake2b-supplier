@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Retired
+- The package is retired as of December 2026. PyBLOCK moved its pools to DATUM, where each miner's own node builds the block, and the Carousel no longer uses supplier templates. `1.0.0:16` is the last release; the package was removed from the registry `https://start9.asbih.com`, the signing secret was deleted from this repository, and the repository is archived.
+
 ### Changed
 - README rewritten to the section layout of the [Start9 packaging guide](https://docs.start9.com/packaging) (image, volume, file model, dependency, network, first run, actions, tasks, health check, backup, limitations, quick reference), without version numbers. Build instructions and the screenshot note moved to `CONTRIBUTING.md`; installation is a short paragraph at the top.
 - Added `AGENTS.md` (rules for changing the package, and the open gaps against the packaging guide) and `CLAUDE.md`, which only includes it. `TODO.md` is removed; its two items are in that list.
