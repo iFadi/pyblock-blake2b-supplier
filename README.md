@@ -11,7 +11,11 @@ Packaged for StartOS 0.4.0.2 or later using the TypeScript Package API.
 
 ## Download / Installation
 
-Download the latest stable StartOS package from GitHub:
+The easiest way is my registry: on your StartOS server open **System → Registries → Add
+registry** and enter `https://start9.asbih.com`. The package then appears in the Marketplace, and
+so do later versions. The registry offers my signing key for trust (see below).
+
+To install by hand instead, download the latest stable StartOS package from GitHub:
 
 - [x86_64 `.s9pk`](https://github.com/iFadi/pyblock-blake2b-supplier/releases/latest/download/pyblock-blake2b-supplier_x86_64.s9pk)
 - [aarch64 `.s9pk`](https://github.com/iFadi/pyblock-blake2b-supplier/releases/latest/download/pyblock-blake2b-supplier_aarch64.s9pk)

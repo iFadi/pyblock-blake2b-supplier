@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+- README: the install section now leads with the registry `https://start9.asbih.com`, which carries this package from `1.0.0:16`; sideloading from the GitHub release stays documented.
+
 ## [1.0.0-rev16] — 2026-12-06
 
 ### Changed
